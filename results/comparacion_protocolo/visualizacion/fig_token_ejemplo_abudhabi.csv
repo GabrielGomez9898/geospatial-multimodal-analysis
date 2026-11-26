@@ -1,0 +1,4 @@
+modelo,tamano_token_m,p,etiqueta,distancia,percentil_en_escena,umbral_p95,detectado
+Clay v1.5,80,1.0,C,0.6181,100.0,0.279,True
+SatMAE,80,1.0,C,0.5371,100.0,0.2263,True
+Prithvi EO 2.0,480,0.99,C,0.1433,99.5,0.0832,True

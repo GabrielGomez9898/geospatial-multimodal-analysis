@@ -72,11 +72,17 @@ def pct_rank(dist: np.ndarray, k: int) -> float:
     return float((dist < dist[k]).mean())
 
 
-def pick_example_clay_satmae(data: dict) -> tuple[float, float]:
-    """Token C (p maximo) en Clay y en SatMAE, con la mayor distancia relativa en ambos."""
+def pick_example_clay_satmae(data: dict, bounds=None) -> tuple[float, float]:
+    """Token C (p maximo) en Clay y en SatMAE, con la mayor distancia relativa en ambos.
+    bounds = (r0, r1, c0, c1) restringe la busqueda a esa ventana (px de 10 m)."""
     cl, sa = data["clay"], data["satmae"]
+    cand = cl["label"] == LABEL_C
+    if bounds is not None:
+        r0, r1, c0, c1 = bounds
+        cand &= (cl["center_row_10m"] >= r0) & (cl["center_row_10m"] < r1) & \
+                (cl["center_col_10m"] >= c0) & (cl["center_col_10m"] < c1)
     best = None
-    for i in np.flatnonzero(cl["label"] == LABEL_C):
+    for i in np.flatnonzero(cand):
         r, c = float(cl["center_row_10m"][i]), float(cl["center_col_10m"][i])
         try:
             k = token_at(sa, r, c)
@@ -160,7 +166,12 @@ def main():
     ap.add_argument("--parche", type=int, default=0,
                     help="Lado (px de 10 m) de un parche centrado en el token de ejemplo, alineado a la "
                          "grilla de tokens de Clay. 0 = toda la zona comun. 256 = un chip de Clay (2.56 km).")
+    ap.add_argument("--centro", type=float, nargs=2, metavar=("FILA", "COL"),
+                    help="Centro del parche (px de 10 m). Por defecto, el token de ejemplo de la escena; "
+                         "con --centro, el token de ejemplo se busca dentro del parche.")
     args = ap.parse_args()
+    if args.centro and not args.parche:
+        ap.error("--centro requiere --parche")
     models = ["clay", "satmae"] if args.sin_prithvi else MODELS
 
     from matplotlib.colors import ListedColormap
@@ -186,7 +197,7 @@ def main():
         ext = [covered_extent(data[m]) for m in models]
         r0, r1 = int(max(e[0] for e in ext)), int(min(e[1] for e in ext))
         c0, c1 = int(max(e[2] for e in ext)), int(min(e[3] for e in ext))
-    ex_r, ex_c = pick_example(data)
+    ex_r, ex_c = args.centro if args.centro else pick_example(data)
     if args.parche:
         # Parche centrado en el token de ejemplo, con bordes sobre la grilla de tokens de Clay
         # y sin salirse de la zona comun.
@@ -198,6 +209,8 @@ def main():
         pr_c = int(cl["center_col_10m"].min() - tok / 2) % tok
         r0 = snap(ex_r, r0, r1, pr_r); c0 = snap(ex_c, c0, c1, pr_c)
         r1, c1 = r0 + args.parche, c0 + args.parche
+        if args.centro:
+            ex_r, ex_c = pick_example_clay_satmae(data, (r0, r1, c0, c1))
     zone = (c0, c1, r1, r0)  # xlim / ylim (eje y invertido)
     ring = 0.05 * (c1 - c0) if (pr is None and not args.parche) else 0
 

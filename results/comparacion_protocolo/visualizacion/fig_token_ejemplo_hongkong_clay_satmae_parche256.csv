@@ -1,0 +1,3 @@
+modelo,tamano_token_m,p,etiqueta,distancia,percentil_en_escena,umbral_p95,detectado
+Clay v1.5,80,1.0,C,0.6784,99.7,0.3593,True
+SatMAE,80,1.0,C,0.6351,99.8,0.3138,True
